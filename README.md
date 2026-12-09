@@ -14,7 +14,7 @@ beav is a volunteer registration platform.
 | Database | SQLAlchemy, SQLite by default, PostgreSQL with one setting |
 | AI | Claude API (optional), with a free offline fallback |
 | Monitoring | Python logging + alerts to a Telegram channel |
-| Testing | pytest (16 API tests), Postman / Newman (71 requests, 193 tests) |
+| Testing | pytest (40 tests), Postman / Newman (71 requests, 193 tests) |
 
 ---
 
@@ -23,7 +23,7 @@ beav is a volunteer registration platform.
 You need **Python 3.10+**, **Node.js 18+** and Git.
 
 ```bash
-git clone <https://github.com/LeylaAghayeva1/beav-ai-extended.gitl>
+git clone <your-repository-url>
 cd <repository-folder>
 ```
 
@@ -93,11 +93,14 @@ Open **http://localhost:5173**. The website forwards every `/api` request to the
 | History | Volunteers see their submitted forms, groups and history. |
 | AI recommendations | "Recommended for you" on the Discover page. |
 | AI summary | Organizations get a summary of a form's responses, exportable as a PDF. |
+| AI form builder (API) | Owners and managers answer a short questionnaire and get a draft form back. Nothing is saved until they edit and save it. |
 | Notifications | Form updates, status changes and group activity (bell icon, also sent by Telegram). |
 | Invitations | Invitation links with roles (owner, manager, reviewer), accepted or declined on the web or in Telegram. |
 | Admin | Platform administrators see all alerts and manage the platform. |
 
 **Roles inside an organization:** `owner` (everything), `manager` (forms, groups, reviews, analytics), `reviewer` (reviews and analytics).
+
+**AI form builder:** `POST /api/v1/organizations/{id}/forms/ai-draft` (see [docs/API.md](docs/API.md)). The draft is checked with the same rules as a hand-made form, questions asking for email, phone or ID details are removed, and each person can make 20 drafts per hour. Without an API key it uses a built-in template.
 
 **Privacy:** no email or phone is collected. Passwords are hashed (PBKDF2) and login tokens are stored only as hashes. Someone outside an organization gets **404** (not 403) for its private data, so they can't tell it exists. Applicants' Telegram IDs are never shown. Analytics are counts only, and interests or skills appear only when 2 or more applicants share them. The AI receives answers without names. Users can delete their account.
 
@@ -125,7 +128,7 @@ source .venv/bin/activate
 pytest -q
 ```
 
-Expected: `16 passed`.
+Expected: `40 passed`.
 
 **Postman collection.** `docs/postman_collection.json` covers the whole API. The data lives in a database, so reset it before each run. With the backend running, from the project's main folder:
 
@@ -193,12 +196,12 @@ backend/
     security.py        password hashing
     monitoring.py      alert rules
     telegram.py        bot: verification, invitations, notifications, alerts
-    ai.py              recommendations + summaries (Claude or built-in)
+    ai.py              recommendations, summaries and form drafts (Claude or built-in)
     pdf_report.py      PDF export of AI summaries
     seed.py            demo data
     routers/           auth, organizations, forms, groups, analytics, ai, greeting, misc
   scripts/healthcheck_monitor.py
-  tests/test_api.py
+  tests/test_api.py, tests/test_ai_form_builder.py
 docs/
   API.md               full API documentation
   postman_collection.json

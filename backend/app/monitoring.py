@@ -122,6 +122,25 @@ def ai_request(ok: bool) -> None:
     if trigger:
         record_event("WARNING", "ai_failures", "AI service failure rate exceeded 10% in the last 5 minutes.",
                      {"requests": total, "failed": failed})
+# AI form drafts cost money when Claude is on, so each person may make a limited number per hour.
+DRAFT_LIMIT = 20
+DRAFT_WINDOW_SECONDS = 3600
+_draft_calls: dict[int, deque] = defaultdict(deque)
+
+
+def allow_ai_draft(user_id: int) -> bool:
+    """True if this user may make another AI form draft now (and counts it)."""
+    now = time.time()
+    with _lock:
+        calls = _draft_calls[user_id]
+        while calls and calls[0] < now - DRAFT_WINDOW_SECONDS:
+            calls.popleft()
+        if len(calls) >= DRAFT_LIMIT:
+            return False
+        calls.append(now)
+        return True
+
+
 def reset_all() -> None:
     """Used by tests."""
     global _ai_last_alert
@@ -129,4 +148,5 @@ def reset_all() -> None:
         w.reset()
     with _lock:
         _ai_calls.clear()
+        _draft_calls.clear()
     _ai_last_alert = 0.0

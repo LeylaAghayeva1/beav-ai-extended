@@ -4,11 +4,12 @@ from fastapi.responses import Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import ai, pdf_report, serializers as S
+from .. import ai, monitoring, pdf_report, serializers as S
 from ..database import get_db
 from ..deps import membership, verified_user
-from ..errors import not_found, success
-from ..models import AiSummary, Form, Group, GroupMember, Submission, User
+from ..errors import ApiError, not_found, success
+from ..models import AiSummary, Form, Group, GroupMember, Organization, Submission, User
+from ..schemas import FormDraftRequest
 from .analytics import question_stats, shared_counts
 from .forms import taken_counts
 from .groups import member_counts
@@ -30,6 +31,24 @@ def recommendations(user: User = Depends(verified_user), db: Session = Depends(g
         [S.group(g, counts.get(g.id, 0)) for g in groups],
     )
     return success(result["items"], meta={"provider": result["provider"]})
+
+
+@router.post("/organizations/{org_id}/forms/ai-draft")
+def ai_form_draft(org_id: int, body: FormDraftRequest, user: User = Depends(verified_user),
+                  db: Session = Depends(get_db)):
+    """AI form builder: answers to a short questionnaire in, a DRAFT form out.
+
+    Nothing is saved. The caller edits the draft and saves it with the normal
+    POST /organizations/{org_id}/forms. Same permission as creating a form.
+    """
+    if not user.is_platform_admin:
+        membership(db, org_id, user, "manage_forms")
+    elif db.get(Organization, org_id) is None:
+        raise not_found("Organization")
+    if not monitoring.allow_ai_draft(user.id):
+        raise ApiError(429, "TOO_MANY_ATTEMPTS", "Too many AI drafts this hour. Please try again later.")
+    result = ai.draft_form(body.model_dump())
+    return success(result, "Draft created. Review it before saving; nothing has been saved yet.")
 
 
 def _form_for_staff(db: Session, form_id: int, user: User) -> Form:

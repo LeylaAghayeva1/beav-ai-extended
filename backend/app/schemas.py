@@ -142,6 +142,41 @@ class FormUpdate(FormBase):
     If status is left out, the form keeps its current status.
     """
 
+# ------------------------------------------------ AI form builder (questionnaire)
+
+class ChoiceHint(Strict):
+    """A multiple-choice question the organization already knows it wants."""
+    label: StrictStr = Field(min_length=1, max_length=200)
+    options: list[StrictStr] = Field(min_length=2, max_length=10)
+
+    @field_validator("options")
+    @classmethod
+    def _options(cls, v):
+        cleaned = [o.strip()[:100] for o in v if o.strip()]
+        if len(cleaned) < 2:
+            raise ValueError("Give at least 2 options.")
+        return cleaned
+
+class FormDraftRequest(Strict):
+    """Answers to the AI form builder questionnaire. The AI turns them into a DRAFT form.
+
+    topic         what the form is about
+    goal          what the organization wants to learn from applicants
+    info_needed   the main pieces of information to collect (each becomes a question)
+    open_ended    how many free-text questions: none / some / many
+    choice_questions  multiple-choice questions the organization wants, with their options
+    """
+    topic: StrictStr = Field(min_length=3, max_length=300)
+    goal: StrictStr = Field(default="", max_length=600)
+    info_needed: list[StrictStr] = Field(default_factory=list, max_length=10)
+    open_ended: Literal["none", "some", "many"] = "some"
+    choice_questions: list[ChoiceHint] = Field(default_factory=list, max_length=5)
+
+    @field_validator("info_needed")
+    @classmethod
+    def _info(cls, v):
+        return [i.strip()[:150] for i in v if i.strip()]
+
 class SubmissionIn(Strict):
     answers: dict[str, str | int | float | bool | list[str] | None] = Field(default_factory=dict)
 

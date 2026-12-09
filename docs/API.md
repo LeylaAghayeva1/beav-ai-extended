@@ -294,6 +294,7 @@ curl -X POST http://127.0.0.1:8000/api/v1/organizations/1/forms \
 | GET | `/me/recommendations` | AI recommendations for volunteers |
 | POST / GET | `/forms/{id}/ai-summary` | Generate / read the latest AI summary |
 | GET | `/forms/{id}/ai-summary.pdf` | Download it as PDF |
+| POST | `/organizations/{id}/forms/ai-draft` | AI form builder: questionnaire in, draft form out (not saved). Owner, manager. See below |
 | GET | `/notifications` | Your notifications (`unread`, `limit`) |
 | POST | `/notifications/{id}/read`, `/notifications/read-all` | Mark as read |
 | POST | `/reports` | Report a message, group, form or user |
@@ -302,6 +303,33 @@ curl -X POST http://127.0.0.1:8000/api/v1/organizations/1/forms \
 | GET | `/health` | `{"status": "ok", "database": "ok"}` |
 
 ---
+
+#### AI form builder
+
+`POST /api/v1/organizations/{id}/forms/ai-draft` turns a short questionnaire into a **draft** form.
+Nothing is saved. Edit the draft, then save it with the normal `POST /organizations/{id}/forms`.
+Same permission as creating a form (owner or manager, or platform admin).
+
+Request:
+
+```json
+{
+  "topic": "Beach cleanup on Saturday morning",
+  "goal": "Know how many people can come and what they can bring",
+  "info_needed": ["full name", "t-shirt size"],
+  "open_ended": "some",
+  "choice_questions": [{ "label": "Which shift can you join?", "options": ["Morning", "Afternoon"] }]
+}
+```
+
+`topic` is required (3-300 characters). `open_ended` is `none`, `some` (default) or `many`.
+Unknown fields are rejected (400).
+
+Response (200): `data.provider` is `claude` or `local`, and `data.draft` has `title`, `description`, `tags`
+and `questions`, in the same shape as a form body. The answer from the AI is checked with the same
+rules as a hand-made form. If it is invalid, or the AI fails, the built-in local template is used.
+Questions that ask for email, phone, ID numbers, card numbers or home address are removed.
+Each person can make 20 drafts per hour (429 `TOO_MANY_ATTEMPTS` after that).
 
 ## 8. Demo data
 
