@@ -64,7 +64,8 @@ img { max-width: 100%; }
 
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; box-shadow: var(--shadow); }
 .card.flat { box-shadow: none; }
-.card.link { display: block; color: inherit; transition: transform .12s, border-color .12s; }
+.card.link { display: flex; flex-direction: column; color: inherit; transition: transform .12s, border-color .12s; }
+.card.link > .tags, .card.link > div:last-child { margin-top: auto; padding-top: 8px; }
 .card.link:hover { text-decoration: none; transform: translateY(-2px); border-color: var(--blue-mid); }
 .card h3 { margin-bottom: 4px; }
 .card-meta { display: flex; gap: 4px 12px; flex-wrap: wrap; color: var(--muted); font-size: .85rem; margin: 6px 0 10px; }
