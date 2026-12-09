@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useOutletContext, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, fetchData } from '../api'
@@ -10,10 +10,12 @@ const TYPES = [
   ['short_text', 'Short answer'], ['long_text', 'Paragraph'], ['single_choice', 'One choice'],
   ['multi_choice', 'Several choices'], ['yes_no', 'Yes / No'], ['number', 'Number'],
 ]
+// Same idea as the server's privacy filter: the AI never asks for these.
+const PRIVATE_INFO = /\b(e-?mail|phone|mobile|whatsapp|passport|national id|id number|social security|ssn|credit card|card number|home address)\b/i
 const isChoice = (t) => t === 'single_choice' || t === 'multi_choice'
 
 
-function Editor({ org, initial, aiDraft, onRestart }) {
+function Editor({ org, initial, aiDraft, skipped = [], onRestart }) {
   const editing = !!initial?.id   // an AI draft has no id yet: it is saved as a new form
   const navigate = useNavigate()
   const qc = useQueryClient()
@@ -61,7 +63,8 @@ function Editor({ org, initial, aiDraft, onRestart }) {
         <div className="notice" style={{ marginBottom: 14 }} role="status">
           <b>AI draft.</b> {aiDraft === 'claude' ? 'Written by Claude.' : 'Built-in template (no AI key is set).'} Nothing is saved yet:
           read every question, change what you need, then press “Save form”.
-          {onRestart && <> <button type="button" className="btn-sm btn-ghost" onClick={onRestart}>Start over</button></>}
+          {skipped.length > 0 && <> <b>Left out on purpose:</b> {skipped.join(', ')}. To protect applicants’ privacy, the AI never asks for contact or ID details.</>}
+          {onRestart && <> <button type="button" className="btn-sm btn-ghost" onClick={() => { if (window.confirm('Start over? This draft and your edits will be lost.')) onRestart() }}>Start over</button></>}
         </div>
       )}
       <ErrorBox error={save.error} />
@@ -142,12 +145,16 @@ function ChoosePath({ onPick }) {
   )
 }
 
-function AiQuestionnaire({ org, onDraft, onBack }) {
-  const [topic, setTopic] = useState('')
-  const [goal, setGoal] = useState('')
-  const [info, setInfo] = useState('')
-  const [openEnded, setOpenEnded] = useState('some')
-  const [choices, setChoices] = useState([])
+function AiQuestionnaire({ org, saved, onDraft, onBack }) {
+  const [topic, setTopic] = useState(saved?.topic ?? '')
+  const [goal, setGoal] = useState(saved?.goal ?? '')
+  const [info, setInfo] = useState(saved?.info ?? '')
+  const [openEnded, setOpenEnded] = useState(saved?.openEnded ?? 'some')
+  const [choices, setChoices] = useState(saved?.choices ?? [])
+  const busy = useRef(false)
+  const [tooShort, setTooShort] = useState(false)
+  const first = useRef(null)
+  useEffect(() => { first.current?.focus() }, [])
   const setChoice = (i, patch) => setChoices(choices.map((c, j) => (j === i ? { ...c, ...patch } : c)))
   const lines = (t) => t.split('\n').map((x) => x.trim()).filter(Boolean)
   const make = useMutation({
@@ -155,29 +162,42 @@ function AiQuestionnaire({ org, onDraft, onBack }) {
       topic: topic.trim(), goal: goal.trim(), info_needed: lines(info), open_ended: openEnded,
       choice_questions: choices.filter((c) => c.label.trim()).map((c) => ({ label: c.label.trim(), options: lines(c.optionsText) })),
     }),
-    onSuccess: (r) => onDraft(r.data),
+    onSuccess: (r) => {
+      const skipped = [...lines(info), ...choices.map((c) => c.label.trim())].filter((x) => PRIVATE_INFO.test(x))
+      onDraft({ ...r.data, skipped }, { topic, goal, info, openEnded, choices })
+    },
+    onSettled: () => { busy.current = false },
   })
   return (
-    <form onSubmit={(e) => { e.preventDefault(); make.mutate() }}>
+    <form onSubmit={(e) => {
+      e.preventDefault()
+      if (busy.current) return
+      if (topic.trim().length < 3) { setTooShort(true); first.current?.focus(); return }
+      setTooShort(false)
+      busy.current = true
+      make.mutate()
+    }}>
       <div className="row between" style={{ marginBottom: 14 }}>
         <h2 style={{ margin: 0 }}>Generate a form with AI</h2>
         <button type="button" className="btn-ghost" onClick={onBack}>← Back</button>
       </div>
       <p className="muted small">Tell us what you need. The AI only sees these answers, never names or accounts.</p>
       <ErrorBox error={make.error} />
+      {tooShort && <p className="error-box" role="alert">Please describe the form in at least 3 characters.</p>}
       <div className="card">
         <Field label="What is this form about?" hint="required">
-          <input value={topic} onChange={(e) => setTopic(e.target.value)} required minLength={3} maxLength={300} placeholder="e.g. Beach cleanup on Saturday morning" />
+          <input ref={first} value={topic} onChange={(e) => setTopic(e.target.value)} required maxLength={300} placeholder="e.g. Beach cleanup on Saturday morning" />
         </Field>
         <Field label="What do you want to learn from applicants?" hint="your main goal">
-          <textarea value={goal} onChange={(e) => setGoal(e.target.value)} maxLength={600} placeholder="e.g. How many people can come and what they can bring" />
+          <textarea value={goal} onChange={(e) => setGoal(e.target.value)} maxLength={600} aria-describedby="goal-count" placeholder="e.g. How many people can come and what they can bring" />
         </Field>
+        {goal.length > 500 && <p id="goal-count" className="small muted" style={{ marginTop: -8 }}>{goal.length}/600 characters</p>}
         <Field label="Which information do you need?" hint="one per line">
           <textarea value={info} onChange={(e) => setInfo(e.target.value)} style={{ minHeight: 80 }} placeholder={'Full name\nT-shirt size\nAvailable hours'} />
         </Field>
         <Field label="Open-ended questions (free text)?">
           <div className="segmented">
-            {OPEN_ENDED.map(([v, l]) => <button type="button" key={v} className={openEnded === v ? 'on' : ''} onClick={() => setOpenEnded(v)}>{l}</button>)}
+            {OPEN_ENDED.map(([v, l]) => <button type="button" key={v} aria-pressed={openEnded === v} className={openEnded === v ? 'on' : ''} onClick={() => setOpenEnded(v)}>{l}</button>)}
           </div>
         </Field>
         <h3 style={{ marginTop: 16 }}>Multiple-choice questions you want <span className="hint small muted">· optional</span></h3>
@@ -196,7 +216,7 @@ function AiQuestionnaire({ org, onDraft, onBack }) {
       </div>
       <div className="row" style={{ marginTop: 12 }}>
         <div className="spacer" />
-        <button className="btn-primary" disabled={make.isPending}>{make.isPending ? 'Drafting…' : 'Generate draft'}</button>
+        <button className="btn-primary" disabled={make.isPending} aria-busy={make.isPending}>{make.isPending ? 'Drafting…' : 'Generate draft'}</button>
       </div>
     </form>
   )
@@ -207,14 +227,21 @@ export function FormEditor() {
   const { formId } = useParams()
   const [mode, setMode] = useState(null)      // null (choose) | 'manual' | 'ai'
   const [draft, setDraft] = useState(null)    // {provider, draft} from the AI
+  const [saved, setSaved] = useState(null)    // questionnaire answers, kept when the user goes back
+  useEffect(() => {
+    if (formId || !(mode === 'ai' || draft)) return
+    const warn = (e) => { e.preventDefault(); e.returnValue = '' }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [formId, mode, draft])
   const query = useQuery({ queryKey: ['form', formId], queryFn: () => fetchData(`/forms/${formId}`), enabled: !!formId })
   if (formId) return <Loader query={query}>{(f) => <Editor org={org} initial={f} />}</Loader>
   if (draft) {
-    return <Editor key={JSON.stringify(draft.draft)} org={org} initial={draft.draft} aiDraft={draft.provider}
+    return <Editor key={JSON.stringify(draft.draft)} org={org} initial={draft.draft} aiDraft={draft.provider} skipped={draft.skipped}
       onRestart={() => { setDraft(null); setMode('ai') }} />
   }
   if (mode === 'manual') return <Editor org={org} />
-  if (mode === 'ai') return <AiQuestionnaire org={org} onDraft={setDraft} onBack={() => setMode(null)} />
+  if (mode === 'ai') return <AiQuestionnaire org={org} saved={saved} onDraft={(d, answers) => { setSaved(answers); setDraft(d) }} onBack={() => setMode(null)} />
   return <ChoosePath onPick={setMode} />
 }
 
