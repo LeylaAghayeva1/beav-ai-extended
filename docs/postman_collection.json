@@ -1,0 +1,2188 @@
+{
+  "info": {
+    "name": "beav API v1",
+    "description": "beav volunteer registration platform. Based on our Assignment 2 prototype collection (folders 1-6) plus the final project's features (folders 7-9).\n\nBefore a run: start the backend and reset the demo data with `python -m app.seed --reset` (the data is in a database now, so it does not reset on restart like the prototype).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. Greeting page and health",
+      "item": [
+        {
+          "name": "Greeting page (HTML)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Content-Type is HTML\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"text/html\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/greeting"
+          }
+        },
+        {
+          "name": "Health check",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Envelope success=true\", () => pm.expect(pm.response.json().success).to.eql(true));",
+                  "pm.test(\"Status is ok\", () => pm.expect(pm.response.json().data.status).to.eql(\"ok\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/health"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Successful CRUD",
+      "item": [
+        {
+          "name": "List my forms (User A)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Envelope success=true\", () => pm.expect(pm.response.json().success).to.eql(true));",
+                  "pm.test(\"Contains forms 101 and 102\", () => { const ids = pm.response.json().data.map(f => f.id); pm.expect(ids).to.include(101); pm.expect(ids).to.include(102); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userAToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/organizations/1/forms"
+          }
+        },
+        {
+          "name": "List all forms (Admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Envelope success=true\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/forms"
+          }
+        },
+        {
+          "name": "List with pagination and filter (Admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Envelope success=true\", () => pm.expect(pm.response.json().success).to.eql(true));",
+                  "pm.test(\"Two forms on the page\", () => pm.expect(pm.response.json().data.length).to.eql(2));",
+                  "pm.test(\"Meta has perPage=2\", () => pm.expect(pm.response.json().meta.perPage).to.eql(2));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/forms?page=1&perPage=2&status=published"
+          }
+        },
+        {
+          "name": "Get one form (User A, own)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Envelope success=true\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userAToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/forms/101"
+          }
+        },
+        {
+          "name": "Create form (User A)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Envelope success=true\", () => pm.expect(pm.response.json().success).to.eql(true));",
+                  "pm.collectionVariables.set(\"createdFormId\", pm.response.json().data.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userAToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/organizations/1/forms",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Park Cleanup Day\",\n  \"description\": \"Collect litter in Ganjlik park.\",\n  \"location\": \"Baku\",\n  \"eventDate\": \"2026-12-20\",\n  \"capacity\": 30,\n  \"status\": \"published\",\n  \"questions\": [\n    {\n      \"label\": \"Full name\",\n      \"type\": \"text\",\n      \"required\": true\n    },\n    {\n      \"label\": \"Do you have gloves?\",\n      \"type\": \"yes_no\",\n      \"required\": false\n    }\n  ]\n}"
+            }
+          }
+        },
+        {
+          "name": "Get created form (User A)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Envelope success=true\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userAToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/forms/{{createdFormId}}"
+          }
+        },
+        {
+          "name": "Update own form (User A)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Envelope success=true\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userAToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/forms/{{createdFormId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Park Cleanup Day (updated)\",\n  \"description\": \"Collect litter in Ganjlik park.\",\n  \"location\": \"Baku\",\n  \"eventDate\": \"2026-12-20\",\n  \"capacity\": 35,\n  \"status\": \"published\",\n  \"questions\": [\n    {\n      \"label\": \"Full name\",\n      \"type\": \"text\",\n      \"required\": true\n    },\n    {\n      \"label\": \"Do you have gloves?\",\n      \"type\": \"yes_no\",\n      \"required\": false\n    }\n  ]\n}"
+            }
+          }
+        },
+        {
+          "name": "Admin reads User A's draft form",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Envelope success=true\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/forms/102"
+          }
+        },
+        {
+          "name": "Admin updates User A's form",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Envelope success=true\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/forms/{{createdFormId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Park Cleanup Day (admin edit)\",\n  \"description\": \"Collect litter in Ganjlik park.\",\n  \"location\": \"Baku\",\n  \"eventDate\": \"2026-12-20\",\n  \"capacity\": 30,\n  \"status\": \"published\",\n  \"questions\": [\n    {\n      \"label\": \"Full name\",\n      \"type\": \"text\",\n      \"required\": true\n    },\n    {\n      \"label\": \"Do you have gloves?\",\n      \"type\": \"yes_no\",\n      \"required\": false\n    }\n  ]\n}"
+            }
+          }
+        },
+        {
+          "name": "Admin deletes User A's form",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Envelope success=true\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/forms/{{createdFormId}}"
+          }
+        },
+        {
+          "name": "Deleted form is gone (User A)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Envelope success=false\", () => pm.expect(pm.response.json().success).to.eql(false));",
+                  "pm.test(\"Error code is NOT_FOUND\", () => pm.expect(pm.response.json().error.code).to.eql(\"NOT_FOUND\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userAToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/forms/{{createdFormId}}"
+          }
+        },
+        {
+          "name": "Create temporary form (User B)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Envelope success=true\", () => pm.expect(pm.response.json().success).to.eql(true));",
+                  "pm.collectionVariables.set(\"tempFormId\", pm.response.json().data.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userBToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/organizations/3/forms",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Temporary Form\",\n  \"description\": \"Collect litter in Ganjlik park.\",\n  \"location\": \"Baku\",\n  \"eventDate\": \"2026-12-20\",\n  \"capacity\": 30,\n  \"status\": \"draft\",\n  \"questions\": [\n    {\n      \"label\": \"Full name\",\n      \"type\": \"text\",\n      \"required\": true\n    },\n    {\n      \"label\": \"Do you have gloves?\",\n      \"type\": \"yes_no\",\n      \"required\": false\n    }\n  ]\n}"
+            }
+          }
+        },
+        {
+          "name": "Delete own form (User B)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Envelope success=true\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userBToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/forms/{{tempFormId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Authentication errors (401)",
+      "item": [
+        {
+          "name": "No token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Envelope success=false\", () => pm.expect(pm.response.json().success).to.eql(false));",
+                  "pm.test(\"Error code is UNAUTHORIZED\", () => pm.expect(pm.response.json().error.code).to.eql(\"UNAUTHORIZED\"));",
+                  "pm.test(\"WWW-Authenticate header\", () => pm.expect(pm.response.headers.get(\"WWW-Authenticate\")).to.eql(\"Bearer\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/forms"
+          }
+        },
+        {
+          "name": "Invalid token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Envelope success=false\", () => pm.expect(pm.response.json().success).to.eql(false));",
+                  "pm.test(\"Error code is UNAUTHORIZED\", () => pm.expect(pm.response.json().error.code).to.eql(\"UNAUTHORIZED\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{invalidToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/forms"
+          }
+        },
+        {
+          "name": "Wrong header format",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Envelope success=false\", () => pm.expect(pm.response.json().success).to.eql(false));",
+                  "pm.test(\"Error code is UNAUTHORIZED\", () => pm.expect(pm.response.json().error.code).to.eql(\"UNAUTHORIZED\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "user-a-token"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/forms"
+          }
+        },
+        {
+          "name": "Log in with a wrong password",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Envelope success=false\", () => pm.expect(pm.response.json().success).to.eql(false));",
+                  "pm.test(\"Error code is INVALID_CREDENTIALS\", () => pm.expect(pm.response.json().error.code).to.eql(\"INVALID_CREDENTIALS\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"vol_sara\",\n  \"password\": \"wrong-password\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Authorization errors (other organization's form -> 404)",
+      "item": [
+        {
+          "name": "User B reads User A's draft form",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Envelope success=false\", () => pm.expect(pm.response.json().success).to.eql(false));",
+                  "pm.test(\"Error code is NOT_FOUND\", () => pm.expect(pm.response.json().error.code).to.eql(\"NOT_FOUND\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userBToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/forms/102"
+          }
+        },
+        {
+          "name": "User B updates User A's form",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Envelope success=false\", () => pm.expect(pm.response.json().success).to.eql(false));",
+                  "pm.test(\"Error code is NOT_FOUND\", () => pm.expect(pm.response.json().error.code).to.eql(\"NOT_FOUND\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userBToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/forms/101",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Park Cleanup Day\",\n  \"description\": \"Collect litter in Ganjlik park.\",\n  \"location\": \"Baku\",\n  \"eventDate\": \"2026-12-20\",\n  \"capacity\": 30,\n  \"status\": \"published\",\n  \"questions\": [\n    {\n      \"label\": \"Full name\",\n      \"type\": \"text\",\n      \"required\": true\n    },\n    {\n      \"label\": \"Do you have gloves?\",\n      \"type\": \"yes_no\",\n      \"required\": false\n    }\n  ]\n}"
+            }
+          }
+        },
+        {
+          "name": "User B deletes User A's form",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Envelope success=false\", () => pm.expect(pm.response.json().success).to.eql(false));",
+                  "pm.test(\"Error code is NOT_FOUND\", () => pm.expect(pm.response.json().error.code).to.eql(\"NOT_FOUND\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userBToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/forms/101"
+          }
+        },
+        {
+          "name": "User B lists User A's forms",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Envelope success=false\", () => pm.expect(pm.response.json().success).to.eql(false));",
+                  "pm.test(\"Error code is NOT_FOUND\", () => pm.expect(pm.response.json().error.code).to.eql(\"NOT_FOUND\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userBToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/organizations/1/forms"
+          }
+        },
+        {
+          "name": "User A updates User B's form",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Envelope success=false\", () => pm.expect(pm.response.json().success).to.eql(false));",
+                  "pm.test(\"Error code is NOT_FOUND\", () => pm.expect(pm.response.json().error.code).to.eql(\"NOT_FOUND\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userAToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/forms/103",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Park Cleanup Day\",\n  \"description\": \"Collect litter in Ganjlik park.\",\n  \"location\": \"Baku\",\n  \"eventDate\": \"2026-12-20\",\n  \"capacity\": 30,\n  \"status\": \"published\",\n  \"questions\": [\n    {\n      \"label\": \"Full name\",\n      \"type\": \"text\",\n      \"required\": true\n    },\n    {\n      \"label\": \"Do you have gloves?\",\n      \"type\": \"yes_no\",\n      \"required\": false\n    }\n  ]\n}"
+            }
+          }
+        },
+        {
+          "name": "User A deletes User B's form",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Envelope success=false\", () => pm.expect(pm.response.json().success).to.eql(false));",
+                  "pm.test(\"Error code is NOT_FOUND\", () => pm.expect(pm.response.json().error.code).to.eql(\"NOT_FOUND\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userAToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/forms/103"
+          }
+        },
+        {
+          "name": "User A reads User B's applications",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Envelope success=false\", () => pm.expect(pm.response.json().success).to.eql(false));",
+                  "pm.test(\"Error code is NOT_FOUND\", () => pm.expect(pm.response.json().error.code).to.eql(\"NOT_FOUND\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userAToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/forms/103/submissions"
+          }
+        },
+        {
+          "name": "Volunteer opens the admin area",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// needs volunteerToken: run \"7. Accounts\" once, or log in below",
+                  "if (!pm.collectionVariables.get(\"volunteerToken\")) {",
+                  "  pm.sendRequest({url: pm.collectionVariables.get(\"baseUrl\") + \"/api/v1/auth/login\", method: \"POST\",",
+                  "    header: {\"Content-Type\": \"application/json\"},",
+                  "    body: {mode: \"raw\", raw: JSON.stringify({username: \"vol_aylin\", password: \"beav1234\"})}},",
+                  "    (err, res) => pm.collectionVariables.set(\"volunteerToken\", res.json().data.token));",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Envelope success=false\", () => pm.expect(pm.response.json().success).to.eql(false));",
+                  "pm.test(\"Error code is NOT_FOUND\", () => pm.expect(pm.response.json().error.code).to.eql(\"NOT_FOUND\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{volunteerToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/forms"
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Validation errors (400)",
+      "item": [
+        {
+          "name": "Empty body",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Envelope success=false\", () => pm.expect(pm.response.json().success).to.eql(false));",
+                  "pm.test(\"Error code is VALIDATION_ERROR\", () => pm.expect(pm.response.json().error.code).to.eql(\"VALIDATION_ERROR\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userAToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/organizations/1/forms",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          }
+        },
+        {
+          "name": "Title too short",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Envelope success=false\", () => pm.expect(pm.response.json().success).to.eql(false));",
+                  "pm.test(\"Error code is VALIDATION_ERROR\", () => pm.expect(pm.response.json().error.code).to.eql(\"VALIDATION_ERROR\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userAToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/organizations/1/forms",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Hi\",\n  \"description\": \"Collect litter in Ganjlik park.\",\n  \"location\": \"Baku\",\n  \"eventDate\": \"2026-12-20\",\n  \"capacity\": 30,\n  \"status\": \"published\",\n  \"questions\": [\n    {\n      \"label\": \"Full name\",\n      \"type\": \"text\",\n      \"required\": true\n    },\n    {\n      \"label\": \"Do you have gloves?\",\n      \"type\": \"yes_no\",\n      \"required\": false\n    }\n  ]\n}"
+            }
+          }
+        },
+        {
+          "name": "Wrong type (capacity as text)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Envelope success=false\", () => pm.expect(pm.response.json().success).to.eql(false));",
+                  "pm.test(\"Error code is VALIDATION_ERROR\", () => pm.expect(pm.response.json().error.code).to.eql(\"VALIDATION_ERROR\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userAToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/organizations/1/forms",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Park Cleanup Day\",\n  \"description\": \"Collect litter in Ganjlik park.\",\n  \"location\": \"Baku\",\n  \"eventDate\": \"2026-12-20\",\n  \"capacity\": \"thirty\",\n  \"status\": \"published\",\n  \"questions\": [\n    {\n      \"label\": \"Full name\",\n      \"type\": \"text\",\n      \"required\": true\n    },\n    {\n      \"label\": \"Do you have gloves?\",\n      \"type\": \"yes_no\",\n      \"required\": false\n    }\n  ]\n}"
+            }
+          }
+        },
+        {
+          "name": "Capacity out of range",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Envelope success=false\", () => pm.expect(pm.response.json().success).to.eql(false));",
+                  "pm.test(\"Error code is VALIDATION_ERROR\", () => pm.expect(pm.response.json().error.code).to.eql(\"VALIDATION_ERROR\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userAToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/organizations/1/forms",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Park Cleanup Day\",\n  \"description\": \"Collect litter in Ganjlik park.\",\n  \"location\": \"Baku\",\n  \"eventDate\": \"2026-12-20\",\n  \"capacity\": 20000,\n  \"status\": \"published\",\n  \"questions\": [\n    {\n      \"label\": \"Full name\",\n      \"type\": \"text\",\n      \"required\": true\n    },\n    {\n      \"label\": \"Do you have gloves?\",\n      \"type\": \"yes_no\",\n      \"required\": false\n    }\n  ]\n}"
+            }
+          }
+        },
+        {
+          "name": "Invalid status value",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Envelope success=false\", () => pm.expect(pm.response.json().success).to.eql(false));",
+                  "pm.test(\"Error code is VALIDATION_ERROR\", () => pm.expect(pm.response.json().error.code).to.eql(\"VALIDATION_ERROR\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userAToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/organizations/1/forms",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Park Cleanup Day\",\n  \"description\": \"Collect litter in Ganjlik park.\",\n  \"location\": \"Baku\",\n  \"eventDate\": \"2026-12-20\",\n  \"capacity\": 30,\n  \"status\": \"open\",\n  \"questions\": [\n    {\n      \"label\": \"Full name\",\n      \"type\": \"text\",\n      \"required\": true\n    },\n    {\n      \"label\": \"Do you have gloves?\",\n      \"type\": \"yes_no\",\n      \"required\": false\n    }\n  ]\n}"
+            }
+          }
+        },
+        {
+          "name": "Unknown field (ownerId)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Envelope success=false\", () => pm.expect(pm.response.json().success).to.eql(false));",
+                  "pm.test(\"Error code is VALIDATION_ERROR\", () => pm.expect(pm.response.json().error.code).to.eql(\"VALIDATION_ERROR\"));",
+                  "pm.test(\"Says field is not allowed\", () => pm.expect(pm.response.json().error.details[0].message).to.eql(\"This field is not allowed.\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userAToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/organizations/1/forms",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Park Cleanup Day\",\n  \"description\": \"Collect litter in Ganjlik park.\",\n  \"location\": \"Baku\",\n  \"eventDate\": \"2026-12-20\",\n  \"capacity\": 30,\n  \"status\": \"published\",\n  \"questions\": [\n    {\n      \"label\": \"Full name\",\n      \"type\": \"text\",\n      \"required\": true\n    },\n    {\n      \"label\": \"Do you have gloves?\",\n      \"type\": \"yes_no\",\n      \"required\": false\n    }\n  ],\n  \"ownerId\": \"user-a\"\n}"
+            }
+          }
+        },
+        {
+          "name": "No questions",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Envelope success=false\", () => pm.expect(pm.response.json().success).to.eql(false));",
+                  "pm.test(\"Error code is VALIDATION_ERROR\", () => pm.expect(pm.response.json().error.code).to.eql(\"VALIDATION_ERROR\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userAToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/organizations/1/forms",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Park Cleanup Day\",\n  \"description\": \"Collect litter in Ganjlik park.\",\n  \"location\": \"Baku\",\n  \"eventDate\": \"2026-12-20\",\n  \"capacity\": 30,\n  \"status\": \"published\",\n  \"questions\": []\n}"
+            }
+          }
+        },
+        {
+          "name": "Invalid JSON body",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Envelope success=false\", () => pm.expect(pm.response.json().success).to.eql(false));",
+                  "pm.test(\"Error code is VALIDATION_ERROR\", () => pm.expect(pm.response.json().error.code).to.eql(\"VALIDATION_ERROR\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userAToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/organizations/1/forms",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"title\": \"Broken\","
+            }
+          }
+        },
+        {
+          "name": "Invalid query parameter",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Envelope success=false\", () => pm.expect(pm.response.json().success).to.eql(false));",
+                  "pm.test(\"Error code is VALIDATION_ERROR\", () => pm.expect(pm.response.json().error.code).to.eql(\"VALIDATION_ERROR\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userAToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/organizations/1/forms?perPage=500"
+          }
+        },
+        {
+          "name": "Invalid update body",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Envelope success=false\", () => pm.expect(pm.response.json().success).to.eql(false));",
+                  "pm.test(\"Error code is VALIDATION_ERROR\", () => pm.expect(pm.response.json().error.code).to.eql(\"VALIDATION_ERROR\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userAToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/forms/101",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Register with a short password",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Envelope success=false\", () => pm.expect(pm.response.json().success).to.eql(false));",
+                  "pm.test(\"Error code is VALIDATION_ERROR\", () => pm.expect(pm.response.json().error.code).to.eql(\"VALIDATION_ERROR\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"x\",\n  \"display_name\": \"A\",\n  \"password\": \"123\",\n  \"account_type\": \"volunteer\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Other errors (404, 405, 409)",
+      "item": [
+        {
+          "name": "Form does not exist",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Envelope success=false\", () => pm.expect(pm.response.json().success).to.eql(false));",
+                  "pm.test(\"Error code is NOT_FOUND\", () => pm.expect(pm.response.json().error.code).to.eql(\"NOT_FOUND\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userAToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/forms/999"
+          }
+        },
+        {
+          "name": "Update non-existent form",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Envelope success=false\", () => pm.expect(pm.response.json().success).to.eql(false));",
+                  "pm.test(\"Error code is NOT_FOUND\", () => pm.expect(pm.response.json().error.code).to.eql(\"NOT_FOUND\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userAToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/forms/999",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Park Cleanup Day\",\n  \"description\": \"Collect litter in Ganjlik park.\",\n  \"location\": \"Baku\",\n  \"eventDate\": \"2026-12-20\",\n  \"capacity\": 30,\n  \"status\": \"published\",\n  \"questions\": [\n    {\n      \"label\": \"Full name\",\n      \"type\": \"text\",\n      \"required\": true\n    },\n    {\n      \"label\": \"Do you have gloves?\",\n      \"type\": \"yes_no\",\n      \"required\": false\n    }\n  ]\n}"
+            }
+          }
+        },
+        {
+          "name": "Delete non-existent form",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Envelope success=false\", () => pm.expect(pm.response.json().success).to.eql(false));",
+                  "pm.test(\"Error code is NOT_FOUND\", () => pm.expect(pm.response.json().error.code).to.eql(\"NOT_FOUND\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userAToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/forms/999"
+          }
+        },
+        {
+          "name": "Method not allowed (PATCH)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 405\", () => pm.response.to.have.status(405));",
+                  "pm.test(\"Envelope success=false\", () => pm.expect(pm.response.json().success).to.eql(false));",
+                  "pm.test(\"Error code is METHOD_NOT_ALLOWED\", () => pm.expect(pm.response.json().error.code).to.eql(\"METHOD_NOT_ALLOWED\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userAToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/forms/101",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          }
+        },
+        {
+          "name": "Duplicate title (User A)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"Envelope success=false\", () => pm.expect(pm.response.json().success).to.eql(false));",
+                  "pm.test(\"Error code is CONFLICT\", () => pm.expect(pm.response.json().error.code).to.eql(\"CONFLICT\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userAToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/organizations/1/forms",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Beach Cleanup Volunteers\",\n  \"description\": \"Collect litter in Ganjlik park.\",\n  \"location\": \"Baku\",\n  \"eventDate\": \"2026-12-20\",\n  \"capacity\": 30,\n  \"status\": \"published\",\n  \"questions\": [\n    {\n      \"label\": \"Full name\",\n      \"type\": \"text\",\n      \"required\": true\n    },\n    {\n      \"label\": \"Do you have gloves?\",\n      \"type\": \"yes_no\",\n      \"required\": false\n    }\n  ]\n}"
+            }
+          }
+        },
+        {
+          "name": "Delete a form that has applications",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"Envelope success=false\", () => pm.expect(pm.response.json().success).to.eql(false));",
+                  "pm.test(\"Error code is CONFLICT\", () => pm.expect(pm.response.json().error.code).to.eql(\"CONFLICT\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userAToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/forms/106"
+          }
+        }
+      ]
+    },
+    {
+      "name": "7. Accounts, Telegram verification and profile",
+      "item": [
+        {
+          "name": "Register a volunteer",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"runId\", Date.now().toString().slice(-8));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Envelope success=true\", () => pm.expect(pm.response.json().success).to.eql(true));",
+                  "pm.collectionVariables.set(\"newUserToken\", pm.response.json().data.token);",
+                  "pm.test(\"Has a verification code\", () => pm.expect(pm.response.json().data.verification.code).to.have.lengthOf(8));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"postman_{{runId}}\",\n  \"display_name\": \"Postman Volunteer\",\n  \"password\": \"postman123\",\n  \"account_type\": \"volunteer\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Unverified user is blocked",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"Envelope success=false\", () => pm.expect(pm.response.json().success).to.eql(false));",
+                  "pm.test(\"Error code is NOT_VERIFIED\", () => pm.expect(pm.response.json().error.code).to.eql(\"NOT_VERIFIED\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{newUserToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/forms"
+          }
+        },
+        {
+          "name": "Telegram ID already used (duplicate)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"Envelope success=false\", () => pm.expect(pm.response.json().success).to.eql(false));",
+                  "pm.test(\"Error code is DUPLICATE_TELEGRAM\", () => pm.expect(pm.response.json().error.code).to.eql(\"DUPLICATE_TELEGRAM\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{newUserToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/auth/telegram/dev-verify",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"telegram_id\": \"900000011\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Verify with Telegram (dev mode)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Envelope success=true\", () => pm.expect(pm.response.json().success).to.eql(true));",
+                  "pm.test(\"Account is verified\", () => pm.expect(pm.response.json().data.is_verified).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{newUserToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/auth/telegram/dev-verify",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"telegram_id\": \"7{{runId}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Log in (volunteer)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Envelope success=true\", () => pm.expect(pm.response.json().success).to.eql(true));",
+                  "pm.collectionVariables.set(\"volunteerToken\", pm.response.json().data.token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"vol_aylin\",\n  \"password\": \"beav1234\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Who am I",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Envelope success=true\", () => pm.expect(pm.response.json().success).to.eql(true));",
+                  "pm.test(\"Is vol_aylin\", () => pm.expect(pm.response.json().data.username).to.eql(\"vol_aylin\"));",
+                  "pm.test(\"No Telegram ID exposed\", () => pm.expect(pm.response.json().data).to.not.have.property(\"telegram_id\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{volunteerToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/auth/me"
+          }
+        },
+        {
+          "name": "Update profile",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Envelope success=true\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{volunteerToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/me",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"city\": \"Baku\",\n  \"interests\": [\n    \"environment\",\n    \"animals\",\n    \"food\"\n  ]\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "8. Applications and notifications",
+      "item": [
+        {
+          "name": "Browse published forms (volunteer)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Envelope success=true\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{volunteerToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/forms?tag=animals&page=1&perPage=10"
+          }
+        },
+        {
+          "name": "Apply to a form",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Envelope success=true\", () => pm.expect(pm.response.json().success).to.eql(true));",
+                  "pm.collectionVariables.set(\"submissionId\", pm.response.json().data.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{volunteerToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/forms/104/submissions",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"answers\": {\n    \"q1\": \"Aylin K.\",\n    \"q2\": false\n  }\n}"
+            }
+          }
+        },
+        {
+          "name": "Apply twice",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"Envelope success=false\", () => pm.expect(pm.response.json().success).to.eql(false));",
+                  "pm.test(\"Error code is ALREADY_APPLIED\", () => pm.expect(pm.response.json().error.code).to.eql(\"ALREADY_APPLIED\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{volunteerToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/forms/104/submissions",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"answers\": {\n    \"q1\": \"Aylin K.\",\n    \"q2\": false\n  }\n}"
+            }
+          }
+        },
+        {
+          "name": "Missing required answer",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Envelope success=false\", () => pm.expect(pm.response.json().success).to.eql(false));",
+                  "pm.test(\"Error code is VALIDATION_ERROR\", () => pm.expect(pm.response.json().error.code).to.eql(\"VALIDATION_ERROR\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{volunteerToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/forms/103/submissions",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"answers\": {}\n}"
+            }
+          }
+        },
+        {
+          "name": "Apply to a closed form",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"Envelope success=false\", () => pm.expect(pm.response.json().success).to.eql(false));",
+                  "pm.test(\"Error code is FORM_CLOSED\", () => pm.expect(pm.response.json().error.code).to.eql(\"FORM_CLOSED\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{volunteerToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/forms/105/submissions",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"answers\": {\n    \"q1\": \"Aylin K.\"\n  }\n}"
+            }
+          }
+        },
+        {
+          "name": "Organization lists applications (User B)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Envelope success=true\", () => pm.expect(pm.response.json().success).to.eql(true));",
+                  "pm.test(\"Applicant has no Telegram ID\", () => pm.response.json().data.forEach(s => pm.expect(s.applicant).to.not.have.property(\"telegram_id\")));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userBToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/forms/104/submissions"
+          }
+        },
+        {
+          "name": "Accept the application (User B)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Envelope success=true\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userBToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/submissions/{{submissionId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"accepted\",\n  \"note\": \"See you on Saturday!\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Volunteer gets a notification",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Envelope success=true\", () => pm.expect(pm.response.json().success).to.eql(true));",
+                  "pm.test(\"Newest says accepted\", () => pm.expect(pm.response.json().data[0].title).to.include(\"accepted\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{volunteerToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/notifications"
+          }
+        },
+        {
+          "name": "My applications",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Envelope success=true\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{volunteerToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/me/submissions"
+          }
+        },
+        {
+          "name": "My history",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Envelope success=true\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{volunteerToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/me/history"
+          }
+        },
+        {
+          "name": "Recommendations",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Envelope success=true\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{volunteerToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/me/recommendations"
+          }
+        }
+      ]
+    },
+    {
+      "name": "9. Groups, analytics, AI and invitations",
+      "item": [
+        {
+          "name": "Discover groups",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Envelope success=true\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{volunteerToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/groups"
+          }
+        },
+        {
+          "name": "Join a group",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Envelope success=true\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{volunteerToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/groups/2/join"
+          }
+        },
+        {
+          "name": "Send a group message",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Envelope success=true\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{volunteerToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/groups/2/messages",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"body\": \"Hello from Postman!\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Analytics dashboard (User A)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Envelope success=true\", () => pm.expect(pm.response.json().success).to.eql(true));",
+                  "pm.test(\"Has 30 days of data\", () => pm.expect(pm.response.json().data.applications_per_day).to.have.lengthOf(30));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userAToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/organizations/1/analytics"
+          }
+        },
+        {
+          "name": "Analytics of another organization",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Envelope success=false\", () => pm.expect(pm.response.json().success).to.eql(false));",
+                  "pm.test(\"Error code is NOT_FOUND\", () => pm.expect(pm.response.json().error.code).to.eql(\"NOT_FOUND\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userBToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/organizations/1/analytics"
+          }
+        },
+        {
+          "name": "Generate AI summary",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Envelope success=true\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userAToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/forms/106/ai-summary"
+          }
+        },
+        {
+          "name": "Download summary as PDF",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Is a PDF\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/pdf\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userAToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/forms/106/ai-summary.pdf"
+          }
+        },
+        {
+          "name": "Create an invitation link (User A)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Envelope success=true\", () => pm.expect(pm.response.json().success).to.eql(true));",
+                  "pm.test(\"Has a link\", () => pm.expect(pm.response.json().data.link).to.include(\"/invite/\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userAToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/organizations/1/invitations",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"reviewer\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Volunteer can't invite",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Envelope success=false\", () => pm.expect(pm.response.json().success).to.eql(false));",
+                  "pm.test(\"Error code is NOT_FOUND\", () => pm.expect(pm.response.json().error.code).to.eql(\"NOT_FOUND\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{volunteerToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/organizations/1/invitations",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"manager\"\n}"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8000"
+    },
+    {
+      "key": "userAToken",
+      "value": "user-a-token"
+    },
+    {
+      "key": "userBToken",
+      "value": "user-b-token"
+    },
+    {
+      "key": "adminToken",
+      "value": "admin-token"
+    },
+    {
+      "key": "invalidToken",
+      "value": "not-a-real-token"
+    },
+    {
+      "key": "volunteerToken",
+      "value": ""
+    },
+    {
+      "key": "newUserToken",
+      "value": ""
+    },
+    {
+      "key": "createdFormId",
+      "value": ""
+    },
+    {
+      "key": "tempFormId",
+      "value": ""
+    },
+    {
+      "key": "submissionId",
+      "value": ""
+    },
+    {
+      "key": "runId",
+      "value": ""
+    }
+  ]
+}
