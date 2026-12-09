@@ -13,7 +13,8 @@ const TYPES = [
 const isChoice = (t) => t === 'single_choice' || t === 'multi_choice'
 
 
-function Editor({ org, initial }) {
+function Editor({ org, initial, aiDraft, onRestart }) {
+  const editing = !!initial?.id   // an AI draft has no id yet: it is saved as a new form
   const navigate = useNavigate()
   const qc = useQueryClient()
   const notify = useNotify()
@@ -39,7 +40,7 @@ function Editor({ org, initial }) {
           id, label, type, required, options: isChoice(type) ? optionsText.split('\n').map((o) => o.trim()).filter(Boolean) : [],
         })),
       }
-      return initial ? api.put(`/forms/${initial.id}`, body) : api.post(`/organizations/${org.id}/forms`, body)
+      return editing ? api.put(`/forms/${initial.id}`, body) : api.post(`/organizations/${org.id}/forms`, body)
     },
     onSuccess: (r) => {
       notify.ok(r)
@@ -53,9 +54,16 @@ function Editor({ org, initial }) {
   return (
     <form onSubmit={(e) => { e.preventDefault(); save.mutate() }}>
       <div className="row between" style={{ marginBottom: 14 }}>
-        <h2 style={{ margin: 0 }}>{initial ? `Edit “${initial.title}”` : 'New registration form'}</h2>
+        <h2 style={{ margin: 0 }}>{editing ? `Edit “${initial.title}”` : 'New registration form'}</h2>
         {initial?.status === 'published' && <span className="small muted">Applicants will be notified about changes.</span>}
       </div>
+      {aiDraft && (
+        <div className="notice" style={{ marginBottom: 14 }} role="status">
+          <b>AI draft.</b> {aiDraft === 'claude' ? 'Written by Claude.' : 'Built-in template (no AI key is set).'} Nothing is saved yet:
+          read every question, change what you need, then press “Save form”.
+          {onRestart && <> <button type="button" className="btn-sm btn-ghost" onClick={onRestart}>Start over</button></>}
+        </div>
+      )}
       <ErrorBox error={save.error} />
       <div className="grid-2">
         <div className="card">
@@ -112,12 +120,102 @@ function Editor({ org, initial }) {
   )
 }
 
+const OPEN_ENDED = [['none', 'No open questions'], ['some', 'A few'], ['many', 'Many']]
+const emptyChoice = () => ({ label: '', optionsText: '' })
+
+function ChoosePath({ onPick }) {
+  return (
+    <div>
+      <h2>New registration form</h2>
+      <p className="muted">How would you like to start?</p>
+      <div className="grid">
+        <button type="button" className="card link" style={{ textAlign: 'left' }} onClick={() => onPick('manual')}>
+          <h3>Create manually</h3>
+          <p className="small muted" style={{ margin: 0 }}>Write each question yourself. Full control from the first line.</p>
+        </button>
+        <button type="button" className="card link" style={{ textAlign: 'left' }} onClick={() => onPick('ai')}>
+          <h3>Generate with AI</h3>
+          <p className="small muted" style={{ margin: 0 }}>Answer a few questions about your event. AI drafts the form, and you edit it before saving.</p>
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function AiQuestionnaire({ org, onDraft, onBack }) {
+  const [topic, setTopic] = useState('')
+  const [goal, setGoal] = useState('')
+  const [info, setInfo] = useState('')
+  const [openEnded, setOpenEnded] = useState('some')
+  const [choices, setChoices] = useState([])
+  const setChoice = (i, patch) => setChoices(choices.map((c, j) => (j === i ? { ...c, ...patch } : c)))
+  const lines = (t) => t.split('\n').map((x) => x.trim()).filter(Boolean)
+  const make = useMutation({
+    mutationFn: () => api.post(`/organizations/${org.id}/forms/ai-draft`, {
+      topic: topic.trim(), goal: goal.trim(), info_needed: lines(info), open_ended: openEnded,
+      choice_questions: choices.filter((c) => c.label.trim()).map((c) => ({ label: c.label.trim(), options: lines(c.optionsText) })),
+    }),
+    onSuccess: (r) => onDraft(r.data),
+  })
+  return (
+    <form onSubmit={(e) => { e.preventDefault(); make.mutate() }}>
+      <div className="row between" style={{ marginBottom: 14 }}>
+        <h2 style={{ margin: 0 }}>Generate a form with AI</h2>
+        <button type="button" className="btn-ghost" onClick={onBack}>← Back</button>
+      </div>
+      <p className="muted small">Tell us what you need. The AI only sees these answers, never names or accounts.</p>
+      <ErrorBox error={make.error} />
+      <div className="card">
+        <Field label="What is this form about?" hint="required">
+          <input value={topic} onChange={(e) => setTopic(e.target.value)} required minLength={3} maxLength={300} placeholder="e.g. Beach cleanup on Saturday morning" />
+        </Field>
+        <Field label="What do you want to learn from applicants?" hint="your main goal">
+          <textarea value={goal} onChange={(e) => setGoal(e.target.value)} maxLength={600} placeholder="e.g. How many people can come and what they can bring" />
+        </Field>
+        <Field label="Which information do you need?" hint="one per line">
+          <textarea value={info} onChange={(e) => setInfo(e.target.value)} style={{ minHeight: 80 }} placeholder={'Full name\nT-shirt size\nAvailable hours'} />
+        </Field>
+        <Field label="Open-ended questions (free text)?">
+          <div className="segmented">
+            {OPEN_ENDED.map(([v, l]) => <button type="button" key={v} className={openEnded === v ? 'on' : ''} onClick={() => setOpenEnded(v)}>{l}</button>)}
+          </div>
+        </Field>
+        <h3 style={{ marginTop: 16 }}>Multiple-choice questions you want <span className="hint small muted">· optional</span></h3>
+        {choices.map((c, i) => (
+          <div className="q-card" key={i}>
+            <Field label={`Question ${i + 1}`}>
+              <input value={c.label} onChange={(e) => setChoice(i, { label: e.target.value })} placeholder="e.g. Which shift can you join?" />
+            </Field>
+            <Field label="Answer options" hint="one per line, at least 2">
+              <textarea value={c.optionsText} onChange={(e) => setChoice(i, { optionsText: e.target.value })} style={{ minHeight: 64 }} placeholder={'Morning\nAfternoon'} />
+            </Field>
+            <button type="button" className="btn-sm btn-ghost btn-danger" onClick={() => setChoices(choices.filter((_, j) => j !== i))}>Remove</button>
+          </div>
+        ))}
+        {choices.length < 5 && <button type="button" onClick={() => setChoices([...choices, emptyChoice()])}>+ Add a multiple-choice question</button>}
+      </div>
+      <div className="row" style={{ marginTop: 12 }}>
+        <div className="spacer" />
+        <button className="btn-primary" disabled={make.isPending}>{make.isPending ? 'Drafting…' : 'Generate draft'}</button>
+      </div>
+    </form>
+  )
+}
+
 export function FormEditor() {
   const { org } = useOutletContext()
   const { formId } = useParams()
+  const [mode, setMode] = useState(null)      // null (choose) | 'manual' | 'ai'
+  const [draft, setDraft] = useState(null)    // {provider, draft} from the AI
   const query = useQuery({ queryKey: ['form', formId], queryFn: () => fetchData(`/forms/${formId}`), enabled: !!formId })
-  if (!formId) return <Editor org={org} />
-  return <Loader query={query}>{(f) => <Editor org={org} initial={f} />}</Loader>
+  if (formId) return <Loader query={query}>{(f) => <Editor org={org} initial={f} />}</Loader>
+  if (draft) {
+    return <Editor key={JSON.stringify(draft.draft)} org={org} initial={draft.draft} aiDraft={draft.provider}
+      onRestart={() => { setDraft(null); setMode('ai') }} />
+  }
+  if (mode === 'manual') return <Editor org={org} />
+  if (mode === 'ai') return <AiQuestionnaire org={org} onDraft={setDraft} onBack={() => setMode(null)} />
+  return <ChoosePath onPick={setMode} />
 }
 
 function Application({ s, questions, canReview, onSaved }) {
